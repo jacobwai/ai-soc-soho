@@ -9,6 +9,7 @@ the default transport refuses (no network in this module/tests).
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import hmac
 import json
 import re
@@ -85,14 +86,74 @@ def validate_summary(s: Any) -> dict[str, Any]:
         raise EgressError("summary_not_closed")
     if s["schema_version"] != "1" or s["platform"] not in ("linux", "macos", "windows"):
         raise EgressError("summary_bad_value")
-    if not _TOKEN_RE.match(str(s["host_token"])) or \
-            any(not _TOKEN_RE.match(str(t)) for t in s["user_tokens"]):
+    if not isinstance(s["host_token"], str) or not _TOKEN_RE.match(s["host_token"]) \
+            or not isinstance(s["user_tokens"], list) \
+            or any(not isinstance(t, str) or not _TOKEN_RE.match(t)
+                   for t in s["user_tokens"]):
         raise EgressError("summary_bad_token")
-    for k in ("event_type_counts", "outcome_counts", "source_counts", "severity_counts"):
+    # Closed VALUE allowlist (C10): count keys are egress too, so they
+    # must be known enums/registry ids -- never free log text.
+    _known_types = {"ssh_auth_failed", "rdp_logon_failed", "vpn_auth_failed",
+                    "smb_logon_failed", "http_auth_failed",
+                    "database_auth_failed", "login_failed", "login_succeeded",
+                    "login_success", "auth_attempt", "privilege_elevation",
+                    "process_exec", "process_created", "persistence_change",
+                    "new_listener", "audit_log_cleared", "connection_denied",
+                    "connection_permitted", "outbound_connection",
+                    "malware_detected", "malware_action", "account_created",
+                    "account_enabled", "account_disabled", "account_deleted",
+                    "account_locked_out", "group_member_added", "group_changed",
+                    "service_installed", "scheduled_task_created",
+                    "scheduled_task_deleted", "scheduled_task_enabled",
+                    "scheduled_task_disabled", "scheduled_task_updated",
+                    "audit_policy_change", "audit_config_change",
+                    "audit_daemon_start", "audit_daemon_stop",
+                    "event_log_service_stopped", "event_log_service_error",
+                    "event_log_full", "powershell_script_block",
+                    "file_created", "registry_change"}
+    _key_rules = {
+        "event_type_counts": lambda k: k in _known_types,
+        "outcome_counts": lambda k: k in ("success", "failure", "denied", "unknown"),
+        "severity_counts": lambda k: k in _SEVERITIES,
+        "source_counts": lambda k: bool(re.fullmatch(
+            r"(linux|macos|windows)\.[a-z0-9_.]{1,60}", str(k))),
+    }
+    for k, key_ok in _key_rules.items():
         if not isinstance(s[k], dict) or any(
-                not isinstance(v, int) or v < 0 for v in s[k].values()):
+                not key_ok(key) or not isinstance(v, int)
+                or isinstance(v, bool) or v < 0
+                for key, v in s[k].items()):
             raise EgressError(f"summary_bad_counts:{k}")
-    if len(json.dumps(s, sort_keys=True).encode()) > MAX_SUMMARY_BYTES:
+    if not isinstance(s["event_count"], int) or isinstance(s["event_count"], bool) \
+            or s["event_count"] < 0 or \
+            sum(s["event_type_counts"].values()) != s["event_count"]:
+        raise EgressError("summary_bad_event_count")
+    if not isinstance(s["peer_ips"], list) or len(s["peer_ips"]) > 50:
+        raise EgressError("summary_bad_peer_ips")
+    for ip in s["peer_ips"]:
+        if not isinstance(ip, str):
+            raise EgressError("summary_bad_peer_ips")
+        try:
+            ipaddress.ip_address(ip)
+        except ValueError:
+            raise EgressError("summary_bad_peer_ips") from None
+    if not isinstance(s["cited_event_ids"], list) or \
+            len(s["cited_event_ids"]) > MAX_CITED or any(
+                not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", x)
+                for x in s["cited_event_ids"]):
+        raise EgressError("summary_bad_cited_ids")
+    for k in ("window_start_utc", "window_end_utc"):
+        if not isinstance(s[k], str) or not re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", s[k]):
+            raise EgressError("summary_bad_window")
+    if not isinstance(s["key_epoch"], int) or isinstance(s["key_epoch"], bool) \
+            or s["key_epoch"] < 1 or len(s["user_tokens"]) > 50:
+        raise EgressError("summary_bad_epoch_or_users")
+    try:
+        encoded = json.dumps(s, sort_keys=True, allow_nan=False).encode()
+    except (TypeError, ValueError):
+        raise EgressError("summary_not_json") from None
+    if len(encoded) > MAX_SUMMARY_BYTES:
         raise EgressError("summary_too_large")
     return s
 
@@ -108,6 +169,12 @@ class ProviderPin:
     pin_epoch: int = 1
 
     def __post_init__(self) -> None:
+        if not all(isinstance(x, str) and x for x in
+                   (self.provider_id, self.url, self.model)) \
+                or not isinstance(self.credential_reference, str) \
+                or not isinstance(self.pin_epoch, int) \
+                or isinstance(self.pin_epoch, bool) or self.pin_epoch < 1:
+            raise EgressError("bad_provider_pin")
         u = urlparse(self.url)
         if u.scheme != "https" or not u.hostname or u.username or u.password:
             raise EgressError("pin_must_be_https_no_userinfo")
@@ -142,6 +209,16 @@ class AiTriage:
     _calls: int = field(default=0, init=False)
     _bytes: int = field(default=0, init=False)
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise EgressError("ai_enabled_not_bool")
+        for v in (self.max_calls_per_day, self.max_bytes_per_day):
+            if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+                raise EgressError("bad_ai_budget")
+        if not isinstance(self.timeout_s, (int, float)) \
+                or isinstance(self.timeout_s, bool) or not 0 < self.timeout_s <= 120:
+            raise EgressError("bad_ai_timeout")
+
     def triage(self, summary: dict[str, Any]) -> dict[str, Any]:
         validate_summary(summary)
         if not self.enabled:
@@ -159,8 +236,16 @@ class AiTriage:
             return self._fallback(summary, "ai_budget_exhausted")
         self._calls += 1
         self._bytes += len(payload)
-        resp = self.transport(self.pin.url, payload, self.timeout_s,
-                              self.pin.credential_reference)
+        try:
+            resp = self.transport(self.pin.url, payload, self.timeout_s,
+                                  self.pin.credential_reference)
+        except EgressError:
+            raise
+        except Exception:
+            return self._fallback(summary, "transport_error")
+        if not isinstance(getattr(resp, "status", None), int) \
+                or not isinstance(getattr(resp, "body", None), (bytes, bytearray)):
+            return self._fallback(summary, "transport_malformed_response")
         if 300 <= resp.status < 400:
             raise EgressError("redirect_refused")  # cross-host or any (C10)
         if resp.status != 200:
@@ -186,12 +271,13 @@ class AiTriage:
             raise EgressError("response_not_closed")
         if not isinstance(data["summary"], str) or len(data["summary"]) > 4000:
             raise EgressError("response_bad_summary")
-        if data["recommendation"] not in RECOMMENDATIONS:
+        if not isinstance(data["recommendation"], str) or data["recommendation"] not in RECOMMENDATIONS:
             raise EgressError("response_bad_recommendation")
-        if data["confidence"] not in ("low", "medium", "high"):
+        if not isinstance(data["confidence"], str) or data["confidence"] not in ("low", "medium", "high"):
             raise EgressError("response_bad_confidence")
         cited = data["cited_event_ids"]
         if not isinstance(cited, list) or len(cited) > MAX_CITED or \
+                any(not isinstance(x, str) for x in cited) or \
                 not set(cited) <= set(summary["cited_event_ids"]):
             raise EgressError("response_cited_unknown_event")
         return {**data, "untrusted": True, "ai_used": True,

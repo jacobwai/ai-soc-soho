@@ -27,7 +27,10 @@ class OutboxError(RuntimeError):
 class Outbox:
     def __init__(self, path: str | Path = ":memory:", *,
                  max_entries: int = MAX_ENTRIES, max_bytes: int = MAX_BYTES):
-        if not (1 <= max_entries <= MAX_ENTRIES) or not (1024 <= max_bytes <= MAX_BYTES):
+        if not isinstance(max_entries, int) or isinstance(max_entries, bool) \
+                or not isinstance(max_bytes, int) or isinstance(max_bytes, bool) \
+                or not (1 <= max_entries <= MAX_ENTRIES) \
+                or not (1024 <= max_bytes <= MAX_BYTES):
             raise OutboxError("spool_bound_widening_refused")
         self.max_entries, self.max_bytes = max_entries, max_bytes
         self.conn = _connect(path)
@@ -50,6 +53,8 @@ class Outbox:
         self.conn.execute("UPDATE outbox_meta SET value=value+? WHERE key=?", (n, key))
 
     def enqueue(self, summary: dict[str, Any], enqueued_utc: str) -> str:
+        if not isinstance(enqueued_utc, str) or not enqueued_utc:
+            raise OutboxError("bad_enqueued_utc")
         validate_summary(summary)
         payload = json.dumps(summary, sort_keys=True, separators=(",", ":"))
         message_id = hashlib.sha256(
@@ -71,17 +76,34 @@ class Outbox:
         return message_id
 
     def pending(self, limit: int = 50) -> list[dict[str, Any]]:
+        if not isinstance(limit, int) or isinstance(limit, bool):
+            raise OutboxError("bad_limit")
         rows = self.conn.execute(
             "SELECT seq,message_id,payload_json FROM outbox ORDER BY seq LIMIT ?",
             (max(1, min(limit, 200)),)).fetchall()
-        return [{"seq": s, "message_id": m, "summary": json.loads(p)}
-                for s, m, p in rows]
+        out = []
+        for s, m, p in rows:
+            try:
+                summary = json.loads(p)
+                validate_summary(summary)
+            except Exception:
+                raise OutboxError("corrupt_outbox_row") from None
+            out.append({"seq": s, "message_id": m, "summary": summary})
+        return out
 
     def ack(self, message_id: str, signature: bytes, *,
             verify: Callable[[bytes, bytes], bool]) -> bool:
         """Authenticated ack: injected Ed25519 verifier over canonical
         ack bytes (Contract 11 exception; no hand-rolled crypto)."""
-        if not verify(f"ai-soc/ack/v1\0{message_id}".encode(), signature):
+        if not isinstance(message_id, str) or not message_id \
+                or not isinstance(signature, (bytes, bytearray)) or not signature:
+            raise OutboxError("bad_ack_fields")
+        try:
+            verified = verify(f"ai-soc/ack/v1\0{message_id}".encode(),
+                              bytes(signature))
+        except Exception:
+            verified = False
+        if verified is not True:
             raise OutboxError("ack_signature_invalid")
         with self.conn:
             cur = self.conn.execute(

@@ -33,7 +33,16 @@ class CollectorClient:
     timeout_s: float = 30.0
 
     def __post_init__(self) -> None:
-        if not self.collector_url.startswith("https://"):
+        from urllib.parse import urlparse
+        if not isinstance(self.host_id, str) or not self.host_id \
+                or not isinstance(self.collector_url, str) \
+                or not isinstance(self.credential_reference, str) \
+                or not isinstance(self.enrolled, bool) \
+                or not isinstance(self.revoked, bool):
+            raise CollectorError("bad_collector_fields")
+        u = urlparse(self.collector_url)
+        if u.scheme != "https" or not u.hostname or u.username or u.password \
+                or u.fragment:
             raise CollectorError("collector_url_must_be_https_pin")
 
     def enrol(self) -> None:
@@ -45,6 +54,8 @@ class CollectorClient:
         self.revoked, self.enrolled = True, False
 
     def flush(self, limit: int = 50) -> dict[str, Any]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+            raise CollectorError("bad_flush_limit")
         if not self.enrolled or self.revoked:
             return {"sent": 0, "reason": "not_enrolled_or_revoked",
                     **self.outbox.stats()}
@@ -55,9 +66,14 @@ class CollectorClient:
                                "seq": item["seq"],
                                "summary": item["summary"]},
                               sort_keys=True).encode()
-            resp: TransportResponse = self.transport(
-                self.collector_url, body, self.timeout_s,
-                self.credential_reference)
+            try:
+                resp: TransportResponse = self.transport(
+                    self.collector_url, body, self.timeout_s,
+                    self.credential_reference)
+            except Exception:
+                break  # store-and-forward: keep spool, retry later
+            if not isinstance(getattr(resp, "status", None), int):
+                break
             if 300 <= resp.status < 400:
                 raise CollectorError("redirect_refused")
             if resp.status != 200:

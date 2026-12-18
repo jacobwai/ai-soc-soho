@@ -31,8 +31,10 @@ def canonical_bytes(record: dict[str, Any]) -> bytes:
 
 
 def _ts(v: Any) -> datetime:
+    if not isinstance(v, str):
+        raise RecommendationError("bad_timestamp")
     try:
-        dt = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
     except ValueError:
         raise RecommendationError("bad_timestamp") from None
     if dt.tzinfo is None:
@@ -56,19 +58,33 @@ class RecommendationIntake:
             raise RecommendationError("bad_schema_version")
         if record["host_id"] != self.host_id:
             raise RecommendationError("cross_host_hint_refused")
-        if record["signer_key_id"] not in self.pinned_key_ids:
+        if not isinstance(record["signer_key_id"], str) \
+                or record["signer_key_id"] not in self.pinned_key_ids:
             raise RecommendationError("unpinned_signer")
         issued, expires = _ts(record["issued_at_utc"]), _ts(record["expires_at_utc"])
         if not (issued <= now <= expires) or \
                 (expires - issued).total_seconds() > MAX_TTL_SECONDS:
             raise RecommendationError("hint_stale_or_ttl_too_long")
         if not isinstance(record["evidence_event_ids"], list) or \
-                not record["evidence_event_ids"] or len(record["evidence_event_ids"]) > 50:
+                not record["evidence_event_ids"] or len(record["evidence_event_ids"]) > 50 \
+                or any(not isinstance(x, str) or not x
+                       for x in record["evidence_event_ids"]):
             raise RecommendationError("bad_evidence_ids")
-        rid = str(record["recommendation_id"])
+        if not isinstance(record["recommendation_id"], str) \
+                or not record["recommendation_id"] \
+                or not isinstance(record["rule_id"], str) or not record["rule_id"] \
+                or not isinstance(signature, (bytes, bytearray)) or not signature \
+                or not isinstance(now, datetime) or now.tzinfo is None:
+            raise RecommendationError("bad_hint_fields")
+        rid = record["recommendation_id"]
         if rid in self._seen:
             raise RecommendationError("replayed_hint_refused")
-        if not self.verify(record["signer_key_id"], canonical_bytes(record), signature):
+        try:
+            verified = self.verify(record["signer_key_id"],
+                                   canonical_bytes(record), bytes(signature))
+        except Exception:
+            verified = False
+        if verified is not True:
             raise RecommendationError("signature_invalid")
         self._seen[rid] = None
         while len(self._seen) > MAX_SEEN:

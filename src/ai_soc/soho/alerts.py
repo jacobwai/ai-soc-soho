@@ -22,12 +22,16 @@ def clean_text(text: Any, limit: int = 2000) -> str:
 
 
 def render_text_alert(title: str, lines: list[str]) -> str:
+    if not isinstance(lines, (list, tuple)):
+        lines = [lines]
     body = "\n".join(f"- {clean_text(l)}" for l in lines[:50])
     return f"[ai-soc] {clean_text(title, 200)}\n{body}\n"
 
 
 def render_html_alert(title: str, lines: list[str],
                       ai_summary: str | None = None) -> str:
+    if not isinstance(lines, (list, tuple)):
+        lines = [lines]
     items = "".join(
         f"<li>{html.escape(_URL.sub('[url removed]', clean_text(l)))}</li>"
         for l in lines[:50])
@@ -40,10 +44,12 @@ def render_html_alert(title: str, lines: list[str],
 
 
 def daily_digest(summary: dict[str, Any], ai_result: dict[str, Any] | None = None) -> str:
-    lines = [f"events: {summary['event_count']}",
-             f"types: {summary['event_type_counts']}",
-             f"outcomes: {summary['outcome_counts']}"]
-    if ai_result is not None:
+    if not isinstance(summary, dict):
+        summary = {}
+    lines = [f"events: {summary.get('event_count', 'unknown')}",
+             f"types: {summary.get('event_type_counts', {})}",
+             f"outcomes: {summary.get('outcome_counts', {})}"]
+    if isinstance(ai_result, dict) and ai_result.get("summary") is not None:
         lines.append(f"AI (untrusted, recommend-only): {ai_result['summary']} "
-                     f"[{ai_result['recommendation']}]")
+                     f"[{ai_result.get('recommendation', 'unknown')}]")
     return render_text_alert("daily digest", lines)
