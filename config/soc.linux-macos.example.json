@@ -1,1 +1,152 @@
-{"ai_triage":{"api_key_reference":"","daily_summary":true,"enabled":false,"mode":"off","provider":"local","redact_before_send":true,"send_raw_logs":false},"alerting":{"daily_digest_time":"08:30","email":{"enabled":false,"from":"","smtp_host":"","to":[]},"local_notification":true,"webhook":{"enabled":false,"secret_reference":"","url":""}},"collector":{"enabled":false,"enrolment_secret_reference":"","store_and_forward":true,"url":""},"collectors":{"execution":{"capture_command_line":"redacted","enabled":true},"file_integrity":{"enabled":true,"paths":[]},"firewall":{"adapter":"auto","enabled":true},"identity":{"enabled":true,"sources":["journal","auth_log","unified_log"]},"network":{"dns_mode":"failures_and_rare_domains","enabled":true,"socket_snapshot_seconds":60},"optional_tools":{"clamav":{"enabled":false,"schedule":"weekly"},"fail2ban":{"enabled":false},"lynis":{"enabled":false,"schedule":"weekly"},"suricata_eve_json":{"enabled":false,"path":""}},"persistence":{"enabled":true,"poll_seconds":300},"security_controls":{"enabled":true},"system_change":{"enabled":true}},"detection":{"baseline_days":14,"incident_score":70,"minimum_alert_score":40,"rules_path":"./config/rules.example.json"},"host":{"display_name":"SOHO workstation","host_id":"replace-with-stable-host-id","platform":"auto","tier":"single_host","timezone":"Asia/Hong_Kong"},"privacy":{"collect_message_content":false,"collect_screen_or_keystrokes":false,"redact_secrets":true,"redaction_patterns_path":""},"response":{"auto_block":{"allowlist_cidrs":[],"block_minutes":60,"enabled":false,"external_inbound_only":true,"max_active_blocks":100,"max_new_blocks_per_hour":20,"protected_cidrs":["127.0.0.0/8","::1/128","10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16","fe80::/10"],"require_human_approval_for":["outbound_block","subnet_block","process_kill","account_disable","host_isolation","file_quarantine"]},"linux_firewall_adapter":"auto","macos_pf_anchor":"ai_soc","mode":"dry_run"},"schema_version":"0.1","storage":{"database_path":"./data/soc.db","evidence_path":"./data/evidence","hot_retention_days":90,"incident_retention_days":365,"max_database_mb":2048}}
+{
+  "ai_triage": {
+    "api_key_reference": "",
+    "daily_summary": true,
+    "enabled": false,
+    "mode": "off",
+    "provider": "local",
+    "redact_before_send": true,
+    "send_raw_logs": false
+  },
+  "alerting": {
+    "daily_digest_time": "08:30",
+    "email": {
+      "enabled": false,
+      "from": "",
+      "smtp_host": "",
+      "to": []
+    },
+    "local_notification": true,
+    "webhook": {
+      "enabled": false,
+      "secret_reference": "",
+      "url": ""
+    }
+  },
+  "collector": {
+    "enabled": false,
+    "enrolment_secret_reference": "",
+    "store_and_forward": true,
+    "url": ""
+  },
+  "collectors": {
+    "execution": {
+      "capture_command_line": "redacted",
+      "enabled": true
+    },
+    "file_integrity": {
+      "enabled": true,
+      "paths": []
+    },
+    "firewall": {
+      "adapter": "auto",
+      "enabled": true
+    },
+    "identity": {
+      "enabled": true,
+      "sources": [
+        "journal",
+        "auth_log",
+        "unified_log"
+      ]
+    },
+    "network": {
+      "dns_mode": "failures_and_rare_domains",
+      "enabled": true,
+      "socket_snapshot_seconds": 60
+    },
+    "optional_tools": {
+      "clamav": {
+        "enabled": false,
+        "schedule": "weekly"
+      },
+      "fail2ban": {
+        "enabled": false
+      },
+      "lynis": {
+        "enabled": false,
+        "schedule": "weekly"
+      },
+      "suricata_eve_json": {
+        "enabled": false,
+        "path": ""
+      }
+    },
+    "persistence": {
+      "enabled": true,
+      "poll_seconds": 300
+    },
+    "security_controls": {
+      "enabled": true
+    },
+    "system_change": {
+      "enabled": true
+    }
+  },
+  "detection": {
+    "baseline_days": 14,
+    "incident_score": 70,
+    "minimum_alert_score": 40,
+    "rules_path": "./config/rules.example.json"
+  },
+  "host": {
+    "display_name": "SOHO workstation",
+    "host_id": "replace-with-stable-host-id",
+    "platform": "auto",
+    "tier": "single_host",
+    "timezone": "Asia/Hong_Kong"
+  },
+  "privacy": {
+    "collect_message_content": false,
+    "collect_screen_or_keystrokes": false,
+    "redact_secrets": true,
+    "redaction_patterns_path": ""
+  },
+  "response": {
+    "auto_block": {
+      "allowlist_cidrs": [],
+      "block_minutes": 5,
+      "enabled": false,
+      "external_inbound_only": true,
+      "max_active_blocks": 32,
+      "max_new_blocks_per_hour": 20,
+      "protected_cidrs": [
+        "127.0.0.0/8",
+        "::1/128",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "169.254.0.0/16",
+        "fe80::/10",
+        "100.64.0.0/10",
+        "fc00::/7",
+        "224.0.0.0/4",
+        "ff00::/8",
+        "0.0.0.0/8",
+        "::/128",
+        "64:ff9b::/96",
+        "2002::/16"
+      ],
+      "require_human_approval_for": [
+        "outbound_block",
+        "subnet_block",
+        "process_kill",
+        "account_disable",
+        "host_isolation",
+        "file_quarantine"
+      ]
+    },
+    "linux_firewall_adapter": "auto",
+    "mode": "dry_run"
+  },
+  "schema_version": "0.1",
+  "storage": {
+    "database_path": "./data/soc.db",
+    "evidence_path": "./data/evidence",
+    "hot_retention_days": 90,
+    "incident_retention_days": 365,
+    "max_database_mb": 2048,
+    "raw_retention_days": 0,
+    "raw_retention_enabled": false
+  }
+}
