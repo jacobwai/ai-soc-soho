@@ -1,0 +1,214 @@
+{
+    "agpl13_assessment": "Project code is AGPL-3.0-only. A modified Tier 1 collector offered to users over a network would trigger AGPL section 13 source offer for that modified work; no Tier 1 collector is shipped or hosted in this draft, so the obligation is recorded, not yet engaged. Re-assess before any hosted/modified collector release; legal review required before commercial distribution.",
+    "date": "2026-12-18",
+    "entries": [
+        {
+            "cleared": true,
+            "digest": "self-git-tree-at-tag",
+            "edition": "",
+            "interface": "project source (this repository)",
+            "licence": "AGPL-3.0-only",
+            "name": "ai-soc-soho",
+            "notes": "Copyright (C) 2026 Jacob Wai. Digest = git tree of the future signed tag, recorded in the tag annotation; no tag or signing key exists yet.",
+            "redistribution": "ship",
+            "status": "pending-tag",
+            "tag": "v0.4.0-draft-unsigned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "runtime interpreter + standard library only; no third-party Python packages in core",
+            "licence": "PSF-2.0",
+            "name": "python-stdlib-runtime",
+            "notes": "Owner-provided Python 3.11+. If a bundled interpreter is ever shipped, pin exact version/digest and ship its licence/notices (V2).",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "via Python stdlib sqlite3 module",
+            "licence": "LicenseRef-Unverified",
+            "name": "sqlite",
+            "notes": "SQLite is public-domain upstream, but the exact build linked into the owner's Python is unpinned; verify at packaging time.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional Tier 1/2 SIEM/XDR via its published API/agent protocol; separate program, no linking",
+            "licence": "LicenseRef-Unverified",
+            "name": "wazuh",
+            "notes": "Licence split is per exact tag (newer engine AGPL-3.0-or-later, dual-licensed shared modules, GPLv2 remainder per prior QA); pin tag/edition/digest and record each part before any integration claim.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional network IDS sensor; consume eve.json output file only",
+            "licence": "LicenseRef-Unverified",
+            "name": "suricata",
+            "notes": "Architecture table records GPL-2.0; exact only/or-later expression and ruleset licence (e.g. ET Open) unverified until pinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional Linux adapter/input; SOC policy remains authoritative",
+            "licence": "GPL-2.0-or-later",
+            "name": "fail2ban",
+            "notes": "Per architecture table; exact version/digest unpinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional DFIR collection tool, owner-run; consume exported results only",
+            "licence": "LicenseRef-Unverified",
+            "name": "velociraptor",
+            "notes": "Architecture table records AGPL-3.0; exact only/or-later expression unverified until pinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "periodic hardening-audit input; parse report output",
+            "licence": "LicenseRef-Unverified",
+            "name": "lynis",
+            "notes": "Architecture table records GPL-3.0; exact only/or-later expression unverified until pinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional malware scanner; consume scan verdicts/logs",
+            "licence": "LicenseRef-Unverified",
+            "name": "clamav",
+            "notes": "Architecture table records GPL-2.0; exact expression and signature-database terms unverified until pinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional Linux file-integrity database; consume check reports",
+            "licence": "LicenseRef-Unverified",
+            "name": "aide",
+            "notes": "Architecture table records GPL-2.0; exact expression unverified until pinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional OS-state query collector via its daemon/socket interface",
+            "licence": "LicenseRef-Unverified",
+            "name": "osquery",
+            "notes": "Dual Apache-2.0 OR GPL-2.0-only terms reported; selected licence option must be recorded at pinning time.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional Tier 1/2 dashboard; read-only data source",
+            "licence": "AGPL-3.0-only",
+            "name": "grafana",
+            "notes": "Per architecture table (Grafana + Loki AGPL-3.0); exact version/edition (OSS vs Enterprise) unpinned \u2014 Enterprise features must never be assumed.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional Tier 1/2 log aggregation; push/query API",
+            "licence": "AGPL-3.0-only",
+            "name": "loki",
+            "notes": "Per architecture table; exact version/edition unpinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional Tier 2 threat-intelligence sharing; API only, too heavy for Tier 0",
+            "licence": "LicenseRef-Unverified",
+            "name": "misp",
+            "notes": "Architecture table records AGPL-3.0; exact expression and feed/content licences unverified until pinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "cleared": false,
+            "digest": "unpinned",
+            "interface": "none \u2014 excluded from baseline",
+            "licence": "LicenseRef-Unverified",
+            "name": "thehive-cortex",
+            "notes": "Edition-specific terms (community licence activation / non-commercial limits reported); excluded unless exact edition and terms are cleared in writing.",
+            "redistribution": "exclude",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "owner-chosen alternative network sensor; consume logs only",
+            "licence": "BSD-3-Clause",
+            "name": "zeek",
+            "notes": "Not a core dependency by GNU preference, not a licence barrier. Exact version unpinned.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "owner-chosen alternative; consume decisions/logs only",
+            "licence": "MIT",
+            "name": "crowdsec",
+            "notes": "Not a core dependency by GNU preference. Hub content/scenario licences separate and unverified.",
+            "redistribution": "external",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "optional Windows telemetry producer (V1); consume event channel only",
+            "licence": "LicenseRef-Unverified",
+            "name": "sysmon",
+            "notes": "Microsoft proprietary standalone / possible built-in on some Windows editions; never redistributed. Edition availability and terms unverified (V1).",
+            "redistribution": "exclude",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "none \u2014 not integrated",
+            "licence": "LicenseRef-Unverified",
+            "name": "security-onion-distribution",
+            "notes": "Distribution under Elastic License even though bundled tools vary; excluded.",
+            "redistribution": "exclude",
+            "status": "unverified",
+            "tag": "unpinned"
+        },
+        {
+            "digest": "unpinned",
+            "interface": "content inputs only (Sigma/Suricata rules, threat feeds, GeoIP data) if owner enables them",
+            "licence": "LicenseRef-Unverified",
+            "name": "detection-content-rulesets-feeds-geoip",
+            "notes": "No third-party rulesets, feeds or GeoIP data ship in this draft. Each content source needs its own per-tag entry with licence/redistribution terms before inclusion.",
+            "redistribution": "exclude",
+            "status": "unverified",
+            "tag": "unpinned"
+        }
+    ],
+    "notes": "No release tag exists and nothing is signed (V12 not started). Every optional component below is external (owner-installed separately, never redistributed by this project) or excluded, and unverified until pinned to an exact version/tag + artifact digest + licence text at integration time (V2). Licence strings are the best-known SPDX expressions from docs/TARGET_ARCHITECTURE.md; LicenseRef-Unverified means even the exact expression (only/or-later, dual, per-tag split, proprietary) is not yet pinned.",
+    "project_licence": "AGPL-3.0-only",
+    "release_tag": "v0.4.0-draft-unsigned",
+    "schema": "ai-soc-licence-manifest/1",
+    "status": "draft-unsigned-unverified"
+}
