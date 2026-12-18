@@ -1,6 +1,6 @@
 # AI-Powered SOC — SOHO / Single Computer
 
-Architecture-first project pack, v0.3.
+Architecture-first project pack, v0.4 — eleven contracts **frozen (provisional)** pending real-build VERIFY capability flags.
 
 Start here:
 
@@ -10,9 +10,12 @@ Start here:
 4. `docs/BUILD_PLAN.md` — phased build for Linux/macOS and Windows.
 5. `docs/COPILOT_REVIEW.md` — Copilot GPT-6.2 Sol review (PASS WITH MUST-FIX), incorporated in v0.2.
 6. `docs/CLAUDE_QA_REVIEW.md` — Claude Sonnet 5.5 Extra QA (FAIL for freezing contracts now; blockers B1–B6), incorporated in v0.3.
-7. `config/` — JSON schema, Linux/macOS example, Windows example, and detection-rule example. All examples default to dry-run, auto-block disabled, AI disabled, and no raw-log sending.
+7. `docs/CONTRACTS.md` — eleven contracts, **frozen v0.4 (provisional)**: Copilot GPT-6.2 Sol draft reconciled against v0.3, then Claude QA FREEZE WITH MUST-FIX folded in; unverified platform claims (V1–V12†) gated behind default-off capability flags.
+8. `docs/COPILOT_CONTRACTS_REVIEW.md` — contracts provenance, B1–B6 closure mapping, decisions D1–D10, VERIFY list.
+9. `docs/CLAUDE_CONTRACTS_QA.md` — Claude QA verdict (FREEZE WITH MUST-FIX, provisional: summary-only, attachments rejected), must-fix mapping and D1–D10 disposition.
+10. `config/` — JSON schema, Linux/macOS example, Windows example, and detection-rule example. All examples default to dry-run, auto-block disabled, AI disabled, and no raw-log sending.
 
-Next gate: write and freeze the eleven contracts listed in `docs/CLAUDE_QA_REVIEW.md` §4 (threat model, capability matrix, envelope v1, source registry, policy precedence, actuator IPC, block lifecycle, approval record, storage/audit, AI egress, release/conformance). No code generation until those contracts are frozen; macOS is partial-monitor only in v1.
+Next gate: real-build VERIFY probes (V1–V12† capability flags, default off) and the Contract 11 clause-to-test suite, per OS/backend/source cell. No backend "enforce" badge and no auto-blocking on a cell until its flags are on; macOS is partial-monitor only in v1; v1 installs are manual verified signed tags (self-update deferred).
 
 ## Licence
 
