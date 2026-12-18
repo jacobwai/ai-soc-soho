@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Module 5 hardening: IPC, lifecycle, approval, manifest, simulator.
+Dry-run only: zero firewall writes (Contract 6/7/8/11)."""
+from .ipc import encode_frame, decode_frame, IpcGate, IpcError
+from .lifecycle import Lifecycle, Block, LifecycleError
+from .approval import Approval, mint_approval, canonical_action, action_hash
+from .manifest import ManifestEntry, validate_manifest, ManifestError
+from .simulator import DryRunSimulator
+__all__=["encode_frame","decode_frame","IpcGate","IpcError","Lifecycle","Block","LifecycleError","Approval","mint_approval","canonical_action","action_hash","ManifestEntry","validate_manifest","ManifestError","DryRunSimulator"]
