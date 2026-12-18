@@ -1,6 +1,7 @@
 # Module 4 — SOHO Collector, AI Egress, Alerts (recommend-only)
 
-Status: integrated locally, **not pushed**. Python 3.11+ stdlib only.
+Status: integrated and **published** to the public repository.
+Python 3.11+ stdlib only.
 AI is **off by default**; with AI off there are zero transport calls and
 a deterministic fallback summary (Contract 10 no-AI fallback). AI output
 is schema-validated, labelled untrusted, recommend-only (G1) — it can
