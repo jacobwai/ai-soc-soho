@@ -79,6 +79,8 @@ def _fields(root: ET.Element) -> tuple[dict[str, str], dict[str, str]]:
         elif name in ("EventID", "EventRecordID", "Channel", "Computer"):
             system[name] = (el.text or "").strip()
         elif name == "Data" and el.get("Name"):
+            if el.get("Name") in data:
+                data["__duplicate__"] = el.get("Name", "")  # framing: refuse
             data[el.get("Name", "")] = (el.text or "").strip()
     return system, data
 
@@ -125,6 +127,8 @@ def parse_windows_event_xml(ctx: CollectorContext,
     except ET.ParseError:
         return None
     system, data = _fields(root)
+    if "__duplicate__" in data:
+        return None  # duplicate field: ambiguous/framing, quarantine
     try:
         event_id = int(system.get("EventID", ""))
     except ValueError:
@@ -137,7 +141,7 @@ def parse_windows_event_xml(ctx: CollectorContext,
     actor = data.get("SubjectUserName") or None
     target = data.get("TargetUserName") or None
 
-    if "Sysmon" in channel:
+    if channel == "Microsoft-Windows-Sysmon/Operational":
         mapped = _SYSMON.get(event_id)
         if mapped is None:
             return None
@@ -155,18 +159,18 @@ def parse_windows_event_xml(ctx: CollectorContext,
                 peer_trust = "inferred"
         if data.get("Image"):
             process = {"name": data["Image"], "pid": _pid(data.get("ProcessId"))}
-    elif "Defender" in channel:
+    elif channel == "Microsoft-Windows-Windows Defender/Operational":
         mapped = _DEFENDER.get(event_id)
         if mapped is None:
             return None
         event_type, outcome = mapped
         source_id = "windows.defender"
         tags.append("security_control")
-    elif event_id == 4104:  # PowerShell script block; policy-dependent
+    elif event_id == 4104 and channel == "Microsoft-Windows-PowerShell/Operational":
         event_type, outcome = "powershell_script_block", "unknown"
         source_id = "windows.powershell"
         tags += ["policy_dependent", "script_text_not_captured"]
-    elif event_id in _SECURITY:
+    elif event_id in _SECURITY and channel == "Security":
         event_type, outcome, source_id = _SECURITY[event_id]
         if event_id in (4624, 4625):
             peer = _peer_ip(data.get("IpAddress"))

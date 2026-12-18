@@ -19,7 +19,9 @@ _SSH_FAIL = re.compile(r"Failed \S+ for (?:invalid user )?(\S+) from (\S+) port 
 
 
 def parse_unified_record(ctx: CollectorContext, rec: dict[str, Any]) -> Envelope | None:
-    msg = rec.get("eventMessage") or ""
+    msg = rec.get("eventMessage")
+    if not isinstance(msg, str):
+        return None
     ts = rec.get("timestamp") or ctx.ingested_at_utc
     # log show ndjson timestamps carry offset; normalise Z form only.
     observed = ts.replace("+00:00", "Z") if isinstance(ts, str) else ctx.ingested_at_utc
@@ -53,9 +55,9 @@ def parse_eslogger_record(ctx: CollectorContext, rec: dict[str, Any]) -> Envelop
     coverage; must not be claimed as execution coverage (B4)."""
     if rec.get("event_type") not in (9, "exec") and "exec" not in rec:
         return None
-    proc = (rec.get("process") or {})
-    exe = ((proc.get("executable") or {}).get("path")
-           or rec.get("exec", {}).get("target", {}).get("executable", {}).get("path"))
+    proc = rec.get("process") if isinstance(rec.get("process"), dict) else {}
+    exe_obj = proc.get("executable") if isinstance(proc.get("executable"), dict) else {}
+    exe = exe_obj.get("path") if isinstance(exe_obj.get("path"), str) else None
     return make_envelope(
         ctx, platform="macos", source_id="macos.eslogger.exec",
         source_record_id=str(rec.get("seq_num") or "") or None,

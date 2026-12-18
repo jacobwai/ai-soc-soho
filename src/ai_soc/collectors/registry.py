@@ -21,14 +21,22 @@ CAPABILITY_FLAGS: dict[str, bool] = {
     "cap.windows.sysmon_builtin": False,
     "cap.windows.wfp_expiry": False,
     "cap.windows.effective_policy": False,
+    "cap.release.licence_manifest": False,
+    "cap.ipc.peer_auth": False,
+    "cap.release.signed_tags": False,
 }
 
 
 def capability_enabled(flag: str, overrides: dict[str, bool] | None = None) -> bool:
-    """Default off; unknown flags are off, never assumed (G8)."""
+    """Default off; unknown flags are off, never assumed (G8).
+
+    Overrides may only tighten (force off); they can never enable a
+    flag -- enabling requires exact-build VERIFY evidence recorded in
+    protected-tier config, not a caller-supplied dict."""
+    enabled = CAPABILITY_FLAGS.get(flag, False)
     if overrides and flag in overrides:
-        return bool(overrides[flag]) and flag in CAPABILITY_FLAGS
-    return CAPABILITY_FLAGS.get(flag, False)
+        return enabled and bool(overrides[flag])
+    return enabled
 
 
 REGISTRY: tuple[SourceEntry, ...] = (
