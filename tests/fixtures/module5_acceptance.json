@@ -1,0 +1,7 @@
+{"scenarios":[
+ {"id":"dry_run_zero_writes","expect":"firewall_writes_empty"},
+ {"id":"reject_at_32_no_evict","expect":"refused_budget_cap"},
+ {"id":"budget_600_cooldown_600","expect":"refused_cooldown_or_budget"},
+ {"id":"removal_never_gated","expect":"removed_with_audit_down"},
+ {"id":"approval_60s_single_use_dual_clock","expect":"second_consume_refused"},
+ {"id":"manifest_gnu_optional","expect":"gpl_and_agpl_records_valid"}]}
