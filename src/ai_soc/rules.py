@@ -57,20 +57,27 @@ def evaluate(rule: Rule, events: list[Envelope], now: datetime,
              boot_id: str) -> list[Candidate]:
     """Threshold over deduped, fresh, eligible events grouped by peer."""
     seen: set[tuple] = set()
-    by_peer: dict[str, list[Envelope]] = {}
+    seen_ids: set[str] = set()
+    by_peer: dict[tuple[str, int | None], list[Envelope]] = {}
     cutoff = now - timedelta(seconds=rule.window_seconds)
     for env in events:
         if env.event_type not in rule.event_types or not is_block_eligible(env):
             continue
-        if env.dedupe_key in seen or not env.is_fresh(now, boot_id):
+        if env.dedupe_key in seen or env.event_id in seen_ids \
+                or not env.is_fresh(now, boot_id):
             continue
         from .envelope import _ts
         if _ts(env.data["observed_at_utc"], "observed_at_utc") < cutoff:
             continue
         seen.add(env.dedupe_key)
-        by_peer.setdefault(env.peer_ip, []).append(env)  # type: ignore[arg-type]
+        seen_ids.add(env.event_id)
+        # Group by peer AND implicated service: failures against
+        # different local ports must not combine into one candidate (G3).
+        port = (env.data.get("network") or {}).get("local_port")
+        by_peer.setdefault((env.peer_ip, port), []).append(env)  # type: ignore[arg-type]
     out = []
-    for peer, evs in sorted(by_peer.items()):
+    for (peer, _port), evs in sorted(by_peer.items(),
+                                     key=lambda kv: (kv[0][0], kv[0][1] or 0)):
         if len(evs) >= rule.threshold:
             net = evs[-1].data.get("network") or {}
             out.append(Candidate(rule.rule_id, peer, net.get("local_port"),

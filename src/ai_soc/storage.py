@@ -22,8 +22,14 @@ class StorageError(RuntimeError):
 
 
 def _connect(path: str | Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(path))
-    version = tuple(int(x) for x in conn.execute("SELECT sqlite_version()").fetchone()[0].split(".")[:3])
+    if not isinstance(path, (str, Path)) or not str(path):
+        raise StorageError("bad_db_path")
+    try:
+        conn = sqlite3.connect(str(path), timeout=5.0)
+        raw_version = conn.execute("SELECT sqlite_version()").fetchone()[0]
+        version = tuple(int(x) for x in str(raw_version).split(".")[:3])
+    except (sqlite3.Error, ValueError, TypeError) as e:
+        raise StorageError(f"sqlite_connect_failed:{type(e).__name__}") from None
     if version < MIN_SQLITE:
         conn.close()
         raise StorageError(f"sqlite_too_old:{version}")
@@ -62,32 +68,64 @@ class Store:
         self.conn.commit()
 
     def add_event(self, env: Any) -> bool:
-        """Insert envelope; duplicate dedupe key returns False (Contract 3)."""
-        d = env.data
+        """Insert envelope; duplicate dedupe key returns False (Contract 3).
+        Untrusted/malformed envelopes raise StorageError, never crash
+        with KeyError/TypeError from deep in sqlite/json."""
+        from ai_soc.envelope import Envelope, EnvelopeError, validate
+        if not isinstance(env, Envelope):
+            raise StorageError("not_an_envelope")
+        try:
+            checked = validate(env.data)
+            payload = json.dumps(checked.data, sort_keys=True)
+            digest = checked.digest
+        except (EnvelopeError, TypeError, ValueError) as e:
+            raise StorageError(f"bad_envelope:{e}") from None
+        d = checked.data
         try:
             with self.conn:
                 self.conn.execute(
                     "INSERT INTO events VALUES (?,?,?,?,?,?,?)",
                     (d["event_id"], d["source_id"], d.get("source_epoch"),
                      d.get("source_record_id"), d["observed_at_utc"],
-                     json.dumps(d, sort_keys=True), env.digest))
+                     payload, digest))
         except sqlite3.IntegrityError:
             return False
+        except sqlite3.Error as e:
+            raise StorageError(f"sqlite_insert_failed:{type(e).__name__}") from None
         return True
 
     def audit(self, ts_utc: str, actor: str, event_type: str, payload: dict) -> str:
-        row = self.conn.execute(
-            "SELECT entry_hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
-        prev = row[0] if row else GENESIS
-        body = json.dumps({"ts": ts_utc, "actor": actor, "type": event_type,
-                           "payload": payload, "prev": prev},
-                          sort_keys=True, separators=(",", ":"))
-        entry = hashlib.sha256(body.encode()).hexdigest()
-        with self.conn:
+        for v in (ts_utc, actor, event_type):
+            if not isinstance(v, str) or not v:
+                raise StorageError("bad_audit_field")
+        if not isinstance(payload, dict):
+            raise StorageError("audit_payload_not_object")
+        try:
+            payload_json = json.dumps(payload, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False)
+            # Round-trip so non-string keys etc. cannot fork verify.
+            payload = json.loads(payload_json)
+        except (TypeError, ValueError) as e:
+            raise StorageError(f"audit_payload_not_json:{type(e).__name__}") from None
+        try:
+            # BEGIN IMMEDIATE: read-prev + insert is one write txn, so
+            # concurrent writers cannot fork the hash chain.
+            self.conn.execute("BEGIN IMMEDIATE")
+            row = self.conn.execute(
+                "SELECT entry_hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
+            prev = row[0] if row else GENESIS
+            body = json.dumps({"ts": ts_utc, "actor": actor, "type": event_type,
+                               "payload": payload, "prev": prev},
+                              sort_keys=True, separators=(",", ":"))
+            entry = hashlib.sha256(body.encode()).hexdigest()
             self.conn.execute("INSERT INTO audit(ts_utc,actor,event_type,"
                               "payload_json,prev_hash,entry_hash) VALUES (?,?,?,?,?,?)",
                               (ts_utc, actor, event_type,
-                               json.dumps(payload, sort_keys=True), prev, entry))
+                               payload_json, prev, entry))
+            self.conn.commit()
+        except sqlite3.Error as e:
+            self.conn.rollback()
+            raise StorageError(f"sqlite_audit_failed:{type(e).__name__}") from None
         return entry
 
     def verify_audit(self) -> bool:
@@ -99,8 +137,14 @@ class Store:
                 "FROM audit ORDER BY seq"):
             if p != prev:
                 return False
+            try:
+                parsed = json.loads(payload)
+            except (TypeError, ValueError):
+                return False  # corrupt row: chain invalid, not a crash
+            if not isinstance(parsed, dict):
+                return False
             body = json.dumps({"ts": ts, "actor": actor, "type": etype,
-                               "payload": json.loads(payload), "prev": p},
+                               "payload": parsed, "prev": p},
                               sort_keys=True, separators=(",", ":"))
             if hashlib.sha256(body.encode()).hexdigest() != entry:
                 return False
@@ -109,6 +153,9 @@ class Store:
 
     def checkpoint_and_prune(self, upto_seq: int, ts_utc: str) -> None:
         """Prune only behind a durably retained checkpoint (Contract 9)."""
+        if not isinstance(upto_seq, int) or isinstance(upto_seq, bool) \
+                or upto_seq < 1 or not isinstance(ts_utc, str) or not ts_utc:
+            raise StorageError("bad_checkpoint_args")
         row = self.conn.execute(
             "SELECT entry_hash, COUNT(*) FROM audit WHERE seq<=? "
             "ORDER BY seq DESC LIMIT 1", (upto_seq,)).fetchone()

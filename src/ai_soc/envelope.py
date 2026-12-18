@@ -85,6 +85,8 @@ class Envelope:
 def validate(data: Any) -> Envelope:
     if not isinstance(data, dict):
         raise EnvelopeError("not_object")
+    if any(not isinstance(k, str) for k in data):
+        raise EnvelopeError("non_string_field")
     unknown = set(data) - FIELDS
     if unknown:
         raise EnvelopeError(f"unknown_field:{sorted(unknown)[0]}")  # quarantine
@@ -93,24 +95,81 @@ def validate(data: Any) -> Envelope:
         raise EnvelopeError(f"missing_field:{sorted(missing)[0]}")
     if data["schema_version"] != "1":
         raise EnvelopeError("bad_schema_version")
-    if data["platform"] not in PLATFORMS:
+    if not isinstance(data["platform"], str) or data["platform"] not in PLATFORMS:
         raise EnvelopeError("bad_platform")
-    if data["outcome"] not in OUTCOMES:
+    if not isinstance(data["outcome"], str) or data["outcome"] not in OUTCOMES:
         raise EnvelopeError("bad_outcome")
-    _ts(data["observed_at_utc"], "observed_at_utc")
-    _ts(data["ingested_at_utc"], "ingested_at_utc")
+    for name in ("event_id", "host_id", "source_id", "boot_id", "event_type"):
+        if not isinstance(data[name], str) or not data[name]:
+            raise EnvelopeError(f"bad_string_field:{name}")
+    for name in ("source_record_id", "source_epoch", "actor_user",
+                 "target_user", "raw_ref"):
+        if data.get(name) is not None and not isinstance(data[name], str):
+            raise EnvelopeError(f"bad_string_field:{name}")
+    if data.get("severity") is not None and (not isinstance(data["severity"], str)
+            or data["severity"] not in \
+            ("info", "low", "medium", "high", "critical")):
+        raise EnvelopeError("bad_severity")
+    tags = data.get("tags")
+    if tags is not None and (not isinstance(tags, list) or
+                             any(not isinstance(x, str) for x in tags)):
+        raise EnvelopeError("bad_tags")
+    mono = data.get("observed_mono_ms")
+    if mono is not None and (not isinstance(mono, int) or
+                             isinstance(mono, bool) or mono < 0):
+        raise EnvelopeError("bad_observed_mono_ms")
+    proc = data.get("process")
+    if proc is not None:
+        # Closed: command lines are never envelope fields (Contract 3).
+        if not isinstance(proc, dict) or \
+                any(not isinstance(k, str) for k in proc) or \
+                set(proc) - {"name", "pid", "start_mono_ms"}:
+            raise EnvelopeError("bad_process")
+        if proc.get("name") is not None and not isinstance(proc["name"], str):
+            raise EnvelopeError("bad_process_name")
+        for k in ("pid", "start_mono_ms"):
+            if proc.get(k) is not None and (not isinstance(proc[k], int) or
+                                            isinstance(proc[k], bool) or proc[k] < 0):
+                raise EnvelopeError(f"bad_process_{k}")
+    observed = _ts(data["observed_at_utc"], "observed_at_utc")
+    ingested = _ts(data["ingested_at_utc"], "ingested_at_utc")
+    if (observed - ingested).total_seconds() > FUTURE_TOLERANCE_SECONDS:
+        raise EnvelopeError("ingested_before_observed")
     net = data.get("network")
     if net is not None:
-        if not isinstance(net, dict) or set(net) - NETWORK_FIELDS:
+        if not isinstance(net, dict) or \
+                any(not isinstance(k, str) for k in net) or \
+                set(net) - NETWORK_FIELDS:
             raise EnvelopeError("bad_network")
-        if data.get("peer_trust_class") not in PEER_TRUST:
+        if not isinstance(data.get("peer_trust_class"), str) \
+                or data.get("peer_trust_class") not in PEER_TRUST:
             raise EnvelopeError("bad_peer_trust_class")
+        for k in ("peer_port", "local_port"):
+            v = net.get(k)
+            if v is not None and (not isinstance(v, int) or
+                                  isinstance(v, bool) or not 0 <= v <= 65535):
+                raise EnvelopeError(f"bad_port:{k}")
+        if net.get("protocol") is not None and \
+                (not isinstance(net["protocol"], str)
+                 or net["protocol"].lower() not in ("tcp", "udp", "icmp", "icmpv6")):
+            raise EnvelopeError("bad_protocol")
+        if net.get("direction") is not None and \
+                (not isinstance(net["direction"], str)
+                 or net["direction"] not in ("inbound", "outbound")):
+            raise EnvelopeError("bad_direction")
+        if net.get("action") is not None and \
+                (not isinstance(net["action"], str)
+                 or net["action"] not in ("allowed", "denied", "permitted", "unknown")):
+            raise EnvelopeError("bad_action")
         if net.get("peer_ip") is not None:
+            if not isinstance(net["peer_ip"], str):
+                raise EnvelopeError("bad_peer_ip")
             try:
                 ipaddress.ip_address(net["peer_ip"])
             except ValueError:
                 raise EnvelopeError("bad_peer_ip") from None
     elif data.get("peer_trust_class") is not None \
-            and data["peer_trust_class"] not in PEER_TRUST:
+            and (not isinstance(data["peer_trust_class"], str)
+                 or data["peer_trust_class"] not in PEER_TRUST):
         raise EnvelopeError("bad_peer_trust_class")
     return Envelope(dict(data))
