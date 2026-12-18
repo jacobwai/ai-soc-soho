@@ -11,9 +11,12 @@ class ManifestError(ValueError): pass
 class ManifestEntry:
     name:str; tag:str; digest:str; interface:str; licence:str; redistribution:str; edition:str=""; cleared:bool=False
 def validate_manifest(entries,*,release_tag):
-    if not release_tag: raise ManifestError("missing_release_tag")
+    if not isinstance(release_tag,str) or not release_tag: raise ManifestError("missing_release_tag")
+    if not isinstance(entries,(list,tuple)) or not entries: raise ManifestError("manifest_empty_or_not_list")
     seen=set()
     for e in entries:
+        if not isinstance(e,ManifestEntry) or not all(isinstance(x,str) for x in (e.name,e.tag,e.digest,e.interface,e.licence,e.redistribution,e.edition)) or not isinstance(e.cleared,bool):
+            raise ManifestError("bad_manifest_entry_type")
         if e.licence not in ALLOWED: raise ManifestError(f"licence_not_allowed:{e.name}:{e.licence}")
         if not e.tag or len(e.digest)!=64 or not e.interface or e.redistribution not in ("ship","external","exclude"):
             raise ManifestError(f"incomplete_entry:{e.name}")
