@@ -48,10 +48,14 @@ def parse_audit_line(ctx: CollectorContext, line: str) -> Envelope | None:
                    "protocol": "tcp", "direction": "inbound",
                    "action": "denied" if outcome == "failure" else "allowed"}
         trust = "inferred"
+    try:
+        observed = iso_utc(float(ts))
+    except (ValueError, OverflowError, OSError):
+        return None
     return make_envelope(
         ctx, platform="linux", source_id=source_id,
         source_record_id=f"audit:{serial}",
-        observed_at_utc=iso_utc(float(ts)), event_type=etype,
+        observed_at_utc=observed, event_type=etype,
         outcome=outcome, actor_user=f.get("auid"),
         target_user=f.get("acct"), network=network,
         peer_trust_class=trust, tags=("audit", "monitor_only"))

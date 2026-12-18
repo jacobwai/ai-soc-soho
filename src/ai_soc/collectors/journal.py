@@ -27,7 +27,7 @@ def parse_journal_record(ctx: CollectorContext, rec: dict[str, Any]) -> Envelope
     ts_raw = rec.get("__REALTIME_TIMESTAMP")
     try:
         observed = iso_utc(int(ts_raw) / 1_000_000)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError, OSError):
         observed = ctx.ingested_at_utc
     cursor = rec.get("__CURSOR")
     comm = rec.get("_COMM") or rec.get("SYSLOG_IDENTIFIER") or ""

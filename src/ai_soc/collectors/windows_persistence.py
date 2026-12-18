@@ -30,7 +30,7 @@ def diff_windows_persistence(ctx: CollectorContext, before: Snapshot,
                    + [(n, "changed") for n in sorted(old.keys() & new.keys())
                       if old[n] != new[n]])
         for name, change in changes:
-            out.append(make_envelope(
+            env = make_envelope(
                 ctx, platform="windows",
                 source_id="windows.persistence",
                 source_record_id=f"{category}:{name}:{change}",
@@ -39,5 +39,7 @@ def diff_windows_persistence(ctx: CollectorContext, before: Snapshot,
                 process={"name": name, "pid": None},
                 peer_trust_class="inferred", severity="high",
                 tags=("windows", "monitor_only", "persistence",
-                      f"category:{category}", f"change:{change}")))
+                      f"category:{category}", f"change:{change}"))
+            if env is not None:
+                out.append(env)
     return out

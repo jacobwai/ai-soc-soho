@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from ai_soc.envelope import Envelope, validate
+from ai_soc.envelope import Envelope, EnvelopeError, validate
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ def make_envelope(ctx: CollectorContext, *, platform: str, source_id: str,
                   network: dict[str, Any] | None = None,
                   peer_trust_class: str | None = None,
                   severity: str = "medium",
-                  tags: tuple[str, ...] = ()) -> Envelope:
+                  tags: tuple[str, ...] = ()) -> Envelope | None:
     seed = "|".join([ctx.host_id, source_id, ctx.source_epoch,
                      source_record_id or "", event_type, observed_at_utc])
     data: dict[str, Any] = {
@@ -49,4 +49,7 @@ def make_envelope(ctx: CollectorContext, *, platform: str, source_id: str,
         "network": network, "peer_trust_class": peer_trust_class,
         "raw_ref": None, "tags": list(tags),
     }
-    return validate(data)
+    try:
+        return validate(data)
+    except EnvelopeError:
+        return None  # quarantine: malformed producer fields never crash a parser

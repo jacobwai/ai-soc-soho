@@ -24,10 +24,12 @@ def diff_persistence(ctx: CollectorContext, platform: str,
             continue
         change = ("added" if path not in before else
                   "removed" if path not in after else "modified")
-        out.append(make_envelope(
+        env = make_envelope(
             ctx, platform=platform, source_id=f"{platform}.persistence",
             source_record_id=f"{path}:{after.get(path, 'absent')}",
             observed_at_utc=observed_at_utc,
             event_type="persistence_change", outcome="unknown",
-            severity="high", tags=("persistence", change, "monitor_only")))
+            severity="high", tags=("persistence", change, "monitor_only"))
+        if env is not None:
+            out.append(env)
     return out

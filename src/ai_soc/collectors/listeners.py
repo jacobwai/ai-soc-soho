@@ -41,7 +41,7 @@ def diff_listeners(ctx: CollectorContext, platform: str,
                    observed_at_utc: str) -> list[Envelope]:
     out = []
     for proto, addr, port, proc in sorted(after - before):
-        out.append(make_envelope(
+        env = make_envelope(
             ctx, platform=platform, source_id=f"{platform}.listeners",
             source_record_id=f"{proto}:{addr}:{port}:{proc}",
             observed_at_utc=observed_at_utc,
@@ -51,5 +51,7 @@ def diff_listeners(ctx: CollectorContext, platform: str,
                      "local_port": port, "protocol": proto,
                      "direction": "inbound", "action": "allowed"},
             peer_trust_class="inferred",
-            tags=("listener", "monitor_only")))
+            tags=("listener", "monitor_only"))
+        if env is not None:
+            out.append(env)
     return out
