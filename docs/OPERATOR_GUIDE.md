@@ -3,7 +3,7 @@
 ## Read this first: current status
 
 Modules 1–5 are implemented as a Python 3.11+ standard-library codebase
-with 78 automated tests. This is **not yet a packaged, installable SOC
+with 95 automated tests. This is **not yet a packaged, installable SOC
 agent**:
 
 - there is no service installer, daemon entry point, privileged reader
@@ -87,7 +87,7 @@ $env:PYTHONPATH = "src"
 py -3 -m unittest discover -s tests -v
 ```
 
-Expected result at the Module 5 state: **78 tests, OK**. If the count
+Expected result at the Module 5 state: **95 tests, OK**. If the count
 differs, record the checkout revision and test output before relying on
 the evaluation; do not silently treat a different tree as this release
 state.
