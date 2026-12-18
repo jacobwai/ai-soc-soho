@@ -103,7 +103,8 @@ class WindowsEventTests(unittest.TestCase):
 class WindowsMonitorTests(unittest.TestCase):
     def cfg(self, **ab):
         return validate({"response": {"mode": "enforce",
-                                      "auto_block": {"enabled": True, **ab}}})
+                                      "auto_block": {"enabled": True, **ab}}},
+                        protected=True)  # protected-tier config only (C5)
 
     def cand(self, ip):
         return Candidate("r1", ip, 3389, ("e1",))

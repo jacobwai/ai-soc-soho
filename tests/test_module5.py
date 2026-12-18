@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-import json,pathlib,unittest
+import hashlib,hmac,json,pathlib,unittest
 from ai_soc.hardening import *
 from ai_soc.hardening.lifecycle import LifecycleError
 from ai_soc.hardening.ipc import IpcError
@@ -27,12 +27,17 @@ class T(unittest.TestCase):
   b2=lc.apply("203.0.113.11",300,wall=1000,mono=100)
   self.assertEqual(lc.expire_due(wall=1001,mono=401),[b2])  # mono deadline
  def test_approval(self):
-  a=mint_approval("a1",ACTION,wall=1000,mono=100,boot_id="b",signer="admin",key_id="k1")
-  self.assertTrue(a.consume(ACTION,wall=1030,mono=130,boot_id="b"))
-  self.assertFalse(a.consume(ACTION,wall=1031,mono=131,boot_id="b"))
-  a2=mint_approval("a2",ACTION,wall=1000,mono=100,boot_id="b",signer="admin",key_id="k1")
-  self.assertFalse(a2.consume(ACTION,wall=1001,mono=161,boot_id="b"))  # mono expiry
-  self.assertFalse(a2.consume(dict(ACTION,peer="198.51.100.1"),wall=1001,mono=101,boot_id="b"))
+  sign=lambda kid,msg:hmac.new(b"test-key",msg,hashlib.sha256).digest()
+  verify=lambda kid,msg,sig:hmac.compare_digest(sign(kid,msg),sig)
+  kw=dict(verify=verify,pinned_key_ids=frozenset({"k1"}))
+  a=mint_approval("a1",ACTION,wall=1000,mono=100,boot_id="b",signer="admin",key_id="k1",sign=sign)
+  self.assertTrue(a.consume(ACTION,wall=1030,mono=130,boot_id="b",**kw))
+  self.assertFalse(a.consume(ACTION,wall=1031,mono=131,boot_id="b",**kw))
+  a2=mint_approval("a2",ACTION,wall=1000,mono=100,boot_id="b",signer="admin",key_id="k1",sign=sign)
+  self.assertFalse(a2.consume(ACTION,wall=1001,mono=161,boot_id="b",**kw))  # mono expiry
+  self.assertFalse(a2.consume(dict(ACTION,peer="198.51.100.1"),wall=1001,mono=101,boot_id="b",**kw))
+  unsigned=mint_approval("a3",ACTION,wall=1000,mono=100,boot_id="b",signer="admin",key_id="k1")
+  self.assertFalse(unsigned.consume(ACTION,wall=1001,mono=101,boot_id="b",**kw))
  def test_manifest_gnu_optional(self):
   entries=[ManifestEntry("ai-soc-soho","v0.5","a"*64,"core","AGPL-3.0-only","ship"),
            ManifestEntry("suricata","7.0.0","b"*64,"eve.json subprocess","GPL-2.0-only","external"),
