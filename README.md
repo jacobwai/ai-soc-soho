@@ -5,7 +5,7 @@ Architecture-first project pack, v0.4 — eleven contracts **frozen (provisional
 Implementation status: Modules 1–5 are implemented (shared core;
 Linux/macOS collectors; Windows collectors + monitor-only gate; SOHO
 collector/AI egress/alerts; hardening dry-run simulator/IPC/lifecycle/
-approval/licence manifest) with **95 automated tests passing**.
+approval/licence manifest) with **113 automated tests passing**.
 This remains a dry-run/monitor evaluation codebase: no platform is
 enforce-capable yet, and no auto-blocking may be claimed until the
 relevant real-OS VERIFY capability flags are proven on the exact build.
