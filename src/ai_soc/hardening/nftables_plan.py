@@ -31,7 +31,7 @@ __all__ = [
     "FAMILY", "TABLE", "SET4", "SET6", "CHAIN", "MAX_TTL",
     "CommandPlan", "NftPlanError", "setup_plan", "apply_plan",
     "refresh_plan", "remove_plan", "verify_plan", "rollback_plan",
-    "check_plan",
+    "check_plan", "validate_peer", "validate_ttl", "validate_port",
 ]
 
 
@@ -91,9 +91,17 @@ def _parse_ip(value, *, what="peer"):
     if "/" in value:  # CIDR/prefix (incl. /0) is not a single peer
         raise NftPlanError(f"bad_{what}_prefix")
     try:
-        return ipaddress.ip_address(value)
+        ip = ipaddress.ip_address(value)
     except ValueError:
+        # Includes IPv4 leading-zero forms (e.g. 203.000.113.009),
+        # which some parsers historically read as octal.
         raise NftPlanError(f"bad_{what}") from None
+    if value != str(ip):
+        # Non-canonical spellings (expanded/upper-case IPv6, etc.) are
+        # refused so one peer has exactly one textual identity in
+        # plans, comments, lease records and audit logs.
+        raise NftPlanError(f"bad_{what}_noncanonical")
+    return ip
 
 
 def _is_protected(ip) -> bool:
@@ -149,6 +157,12 @@ def _port(port):
     if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
         raise NftPlanError("bad_port")
     return port
+
+
+# Public aliases so V9 firewalld/UFW planners reuse identical validation.
+validate_peer = _peer
+validate_ttl = _ttl
+validate_port = _port
 
 
 def _gate(mode):
