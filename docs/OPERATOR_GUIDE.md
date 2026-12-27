@@ -3,7 +3,7 @@
 ## Read this first: current status
 
 Modules 1–5 are implemented as a Python 3.11+ standard-library codebase
-with 174 automated tests. This is **not yet a packaged, installable SOC
+with 192 automated tests. This is **not yet a packaged, installable SOC
 agent**:
 
 - there is no service installer, daemon entry point, privileged reader
