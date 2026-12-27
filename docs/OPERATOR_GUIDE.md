@@ -1,5 +1,8 @@
 # Operator Guide — Tier 0 Dry-Run Evaluation
 
+Step-by-step running instructions: `docs/USER_GUIDE.md`.
+Function → code → requirement map: `docs/TRACEABILITY.md`.
+
 ## Read this first: current status
 
 Modules 1–5 are implemented as a Python 3.11+ standard-library codebase
@@ -87,7 +90,7 @@ $env:PYTHONPATH = "src"
 py -3 -m unittest discover -s tests -v
 ```
 
-Expected result at the Module 5 state: **160 tests, OK**. If the count
+Expected result at the current state: **192 tests, OK**. If the count
 differs, record the checkout revision and test output before relying on
 the evaluation; do not silently treat a different tree as this release
 state.
