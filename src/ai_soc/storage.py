@@ -66,6 +66,115 @@ class Store:
           ts_utc TEXT NOT NULL) STRICT;
         """)
         self.conn.commit()
+        self.migrate()
+
+    # -- schema migration (Linux monitor MVP) -------------------------
+    def migrate(self) -> int:
+        """Idempotent migration to schema v2: incidents, incident
+        evidence links, notification deliveries, quarantine counters,
+        and query columns on events.  Safe on existing v1 databases."""
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(events)")}
+        with self.conn:
+            for col in ("event_type", "outcome"):
+                if col not in cols:
+                    self.conn.execute(
+                        f"ALTER TABLE events ADD COLUMN {col} TEXT")
+            self.conn.executescript("""
+            CREATE TABLE IF NOT EXISTS schema_migrations(
+              version INTEGER PRIMARY KEY, applied_utc TEXT NOT NULL) STRICT;
+            CREATE TABLE IF NOT EXISTS incidents(
+              incident_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL,
+              rule_id TEXT NOT NULL, title TEXT NOT NULL,
+              severity TEXT NOT NULL, score INTEGER NOT NULL,
+              lane TEXT NOT NULL, lane_reason TEXT NOT NULL,
+              status TEXT NOT NULL DEFAULT 'open',
+              group_json TEXT NOT NULL, event_count INTEGER NOT NULL,
+              first_seen_utc TEXT NOT NULL, last_seen_utc TEXT NOT NULL,
+              created_utc TEXT NOT NULL, updated_utc TEXT NOT NULL,
+              block_eligible INTEGER NOT NULL DEFAULT 0,
+              acknowledged_utc TEXT, closed_utc TEXT) STRICT;
+            CREATE INDEX IF NOT EXISTS idx_incidents_fingerprint
+              ON incidents(fingerprint, status, last_seen_utc);
+            CREATE TABLE IF NOT EXISTS incident_events(
+              incident_id TEXT NOT NULL, event_id TEXT NOT NULL,
+              PRIMARY KEY(incident_id, event_id)) STRICT;
+            CREATE TABLE IF NOT EXISTS deliveries(
+              delivery_id TEXT PRIMARY KEY, incident_id TEXT,
+              channel TEXT NOT NULL, destination TEXT NOT NULL,
+              status TEXT NOT NULL, detail TEXT NOT NULL,
+              created_utc TEXT NOT NULL) STRICT;
+            CREATE TABLE IF NOT EXISTS quarantine(
+              quarantine_id TEXT PRIMARY KEY, source_id TEXT NOT NULL,
+              reason TEXT NOT NULL, line_sha256 TEXT NOT NULL,
+              line_bytes INTEGER NOT NULL, seen_utc TEXT NOT NULL) STRICT;
+            """)
+            # Backfill query columns for pre-v2 rows.
+            for event_id, payload in self.conn.execute(
+                    "SELECT event_id, envelope_json FROM events "
+                    "WHERE event_type IS NULL").fetchall():
+                try:
+                    data = json.loads(payload)
+                except (TypeError, ValueError):
+                    continue
+                self.conn.execute(
+                    "UPDATE events SET event_type=?, outcome=? WHERE event_id=?",
+                    (data.get("event_type"), data.get("outcome"), event_id))
+            self.conn.execute(
+                "INSERT OR IGNORE INTO schema_migrations VALUES (2, ?)",
+                ("1970-01-01T00:00:00Z",))
+        row = self.conn.execute(
+            "SELECT MAX(version) FROM schema_migrations").fetchone()
+        return int(row[0] or 0)
+
+    def schema_version(self) -> int:
+        try:
+            row = self.conn.execute(
+                "SELECT MAX(version) FROM schema_migrations").fetchone()
+        except sqlite3.Error:
+            return 1
+        return int(row[0] or 1)
+
+    # -- cursors / source health --------------------------------------
+    def get_cursor(self, source_id: str) -> str | None:
+        row = self.conn.execute(
+            "SELECT cursor FROM source_state WHERE source_id=?",
+            (source_id,)).fetchone()
+        return row[0] if row else None
+
+    def set_source_state(self, source_id: str, *, state: str,
+                         cursor: str | None = None,
+                         loss_code: str | None = None,
+                         last_probe_utc: str | None = None) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO source_state(source_id,state,cursor,"
+                "health_generation,loss_code,last_probe_utc) "
+                "VALUES (?,?,?,1,?,?) ON CONFLICT(source_id) DO UPDATE SET "
+                "state=excluded.state, "
+                "cursor=COALESCE(excluded.cursor, source_state.cursor), "
+                "health_generation=source_state.health_generation+1, "
+                "loss_code=excluded.loss_code, "
+                "last_probe_utc=COALESCE(excluded.last_probe_utc, "
+                "source_state.last_probe_utc)",
+                (source_id, state, cursor, loss_code, last_probe_utc))
+
+    def add_quarantine(self, source_id: str, reason: str, line: str,
+                       seen_utc: str) -> None:
+        digest = hashlib.sha256(line.encode("utf-8", "replace")).hexdigest()
+        with self.conn:
+            self.conn.execute(
+                "INSERT OR IGNORE INTO quarantine VALUES (?,?,?,?,?,?)",
+                (digest[:32], source_id, reason, digest,
+                 len(line.encode("utf-8", "replace")), seen_utc))
+
+    def record_delivery(self, delivery_id: str, incident_id: str | None,
+                        channel: str, destination: str, status: str,
+                        detail: str, created_utc: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT OR REPLACE INTO deliveries VALUES (?,?,?,?,?,?,?)",
+                (delivery_id, incident_id, channel, destination, status,
+                 detail[:500], created_utc))
 
     def add_event(self, env: Any) -> bool:
         """Insert envelope; duplicate dedupe key returns False (Contract 3).
@@ -84,10 +193,12 @@ class Store:
         try:
             with self.conn:
                 self.conn.execute(
-                    "INSERT INTO events VALUES (?,?,?,?,?,?,?)",
+                    "INSERT INTO events(event_id,source_id,source_epoch,"
+                    "source_record_id,observed_at_utc,envelope_json,digest,"
+                    "event_type,outcome) VALUES (?,?,?,?,?,?,?,?,?)",
                     (d["event_id"], d["source_id"], d.get("source_epoch"),
                      d.get("source_record_id"), d["observed_at_utc"],
-                     payload, digest))
+                     payload, digest, d["event_type"], d["outcome"]))
         except sqlite3.IntegrityError:
             return False
         except sqlite3.Error as e:

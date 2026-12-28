@@ -55,7 +55,13 @@ class Candidate:
 
 def evaluate(rule: Rule, events: list[Envelope], now: datetime,
              boot_id: str) -> list[Candidate]:
-    """Threshold over deduped, fresh, eligible events grouped by peer."""
+    """Threshold over deduped, eligible events grouped by peer.
+
+    D3: the counting window is event time (observed_at_utc within
+    ``window_seconds`` before ``now``).  The 120s apply-time freshness
+    gate (Envelope.is_fresh) is deliberately NOT applied here, so a
+    600s rule counts 600s; freshness is re-checked before any future
+    enforcement.  ``boot_id`` is retained for API compatibility."""
     seen: set[tuple] = set()
     seen_ids: set[str] = set()
     by_peer: dict[tuple[str, int | None], list[Envelope]] = {}
@@ -63,11 +69,12 @@ def evaluate(rule: Rule, events: list[Envelope], now: datetime,
     for env in events:
         if env.event_type not in rule.event_types or not is_block_eligible(env):
             continue
-        if env.dedupe_key in seen or env.event_id in seen_ids \
-                or not env.is_fresh(now, boot_id):
+        if env.dedupe_key in seen or env.event_id in seen_ids:
             continue
-        from .envelope import _ts
-        if _ts(env.data["observed_at_utc"], "observed_at_utc") < cutoff:
+        from .envelope import _ts, FUTURE_TOLERANCE_SECONDS
+        observed = _ts(env.data["observed_at_utc"], "observed_at_utc")
+        if observed < cutoff or \
+                (observed - now).total_seconds() > FUTURE_TOLERANCE_SECONDS:
             continue
         seen.add(env.dedupe_key)
         seen_ids.add(env.event_id)
