@@ -19,7 +19,7 @@ transport, and no real firewall backend. **Enforce is NO-GO on every
 platform**: all twelve VERIFY capability flags (V1–V12) default off,
 and nothing in this guide blocks traffic, changes a firewall, installs
 a log source or starts monitoring. What the code does prove — with
-192 automated tests on synthetic fixtures — is the safety logic that
+205 automated tests (192 at first writing, plus Linux monitor MVP tests) on synthetic fixtures — is the safety logic that
 must exist *before* enforcement could ever be switched on: strict
 settings, standardised events, deterministic detection, protected
 addresses that can never be blocked, bounded temporary blocks,
@@ -2778,3 +2778,18 @@ The only runnable entry points. All are read-only or fail-closed; VM/Mac/Windows
   firewall backend. A "complete" evidence checklist means ready for
   human review on one exact build — never an automatic capability.
 
+
+
+---
+
+## Update — Linux monitor MVP (205 tests)
+
+A running Linux monitor now connects the building blocks:
+`python3 -m ai_soc run --once` reads journald (or `--file` auth/audit
+logs), stores events, runs event-time detection rules, creates
+deduplicated incidents, and notifies via console/file. Forgeable SSH
+evidence now raises an alert incident instead of silence, and still
+never blocks. Front-end commands: `status`, `incidents`, `events`,
+`watch`, `rules`, `config`, `doctor`, `verify`, `digest`, `replay`.
+Plain-English entries for the new MVP symbols are not yet added above;
+see `docs/CLAUDE_DESIGN.md`. Monitor-only, enforce NO-GO, no listener.

@@ -1,6 +1,6 @@
 # Traceability — Function → Code → Design Requirements
 
-Status: generated from an AST inventory of the actual tree at the V4+V11 state (192 tests). Copilot GPT-6.2 Sol was asked to draft the completion documents but could not inspect the code, so that draft was **not** used as evidence; this document was built by Muse as editor/reviewer from `src/` and `scripts/` directly. Regenerate/extend it whenever a public symbol is added — a symbol absent from this file is a documentation defect.
+Status: generated from an AST inventory of the actual tree at the V4+V11 state (192 tests). **Update (Linux monitor MVP, 205 tests):** new modules `ai_soc.cli/service/pipeline/incidents/notify/query`, `ai_soc.detect.*`, `ai_soc.ingest.*` and `__main__` were added after this inventory (see `docs/CLAUDE_DESIGN.md`); they are not yet rows in the 353-row table below — regenerate this inventory before claiming complete traceability again. Copilot GPT-6.2 Sol was asked to draft the completion documents but could not inspect the code, so that draft was **not** used as evidence; this document was built by Muse as editor/reviewer from `src/` and `scripts/` directly. Regenerate/extend it whenever a public symbol is added — a symbol absent from this file is a documentation defect.
 
 ## How to read this document
 

@@ -1,7 +1,7 @@
 # User Guide — Step by Step (Dry-Run / Monitor-Only)
 
 Status at this revision: Modules 1–5 plus VERIFY stages V1–V12 in
-dry-run form, **192 automated tests passing**. Copilot GPT-6.2 Sol was
+dry-run form, **205 automated tests passing**. Copilot GPT-6.2 Sol was
 asked to draft the completion documents but could not inspect the
 code, so that draft was not used as evidence; Muse, as editor and
 reviewer, wrote this guide from the actual tree and ran every command
@@ -54,7 +54,7 @@ Windows PowerShell: use `py -3 --version` and set
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-Expected (verified): `Ran 192 tests` … `OK`, exit code 0. The 16 test
+Expected (verified): `Ran 205 tests` … `OK`, exit code 0. The 16 test
 modules, runnable individually the same way
 (`PYTHONPATH=src python3 -m unittest tests.test_module1 -v`, etc.):
 
@@ -527,3 +527,31 @@ components, or claiming any V1–V12 capability. Those require the
 evidence, human flag flip in protected-tier config, and the
 packaging/reader/actuator work listed as deferred in
 `docs/TRACEABILITY.md` and `docs/OPERATOR_GUIDE.md`.
+
+
+---
+
+## Linux monitor MVP — running program (205 tests)
+
+```bash
+PYTHONPATH=src python3 -m ai_soc doctor
+PYTHONPATH=src python3 -m ai_soc run --once
+PYTHONPATH=src python3 -m ai_soc run --once --no-journal --file /var/log/auth.log
+PYTHONPATH=src python3 -m ai_soc replay /path/to/auth.log
+PYTHONPATH=src python3 -m ai_soc status
+PYTHONPATH=src python3 -m ai_soc incidents
+PYTHONPATH=src python3 -m ai_soc events --limit 20
+PYTHONPATH=src python3 -m ai_soc watch --ingest --iterations 5
+PYTHONPATH=src python3 -m ai_soc rules
+PYTHONPATH=src python3 -m ai_soc config
+PYTHONPATH=src python3 -m ai_soc verify
+PYTHONPATH=src python3 -m ai_soc digest --hours 24
+```
+
+Global options `--config`, `--db`, `--rules`, `--json` may precede the
+command. Default ruleset: `config/rules.linux-mvp.json`; default DB:
+`data/soc.db`; alerts append to `data/alerts.log` and print to stderr.
+Expected: 50 forgeable SSH failures replay to **1 open alert incident
+(event_count 50, block_eligible false)** and no block is applied.
+Monitor-only, enforce NO-GO, no network listener. Design and limits:
+`docs/CLAUDE_DESIGN.md`.
