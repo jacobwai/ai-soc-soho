@@ -87,7 +87,7 @@
     "baseline_days": 14,
     "incident_score": 70,
     "minimum_alert_score": 40,
-    "rules_path": "./config/rules.example.json"
+    "rules_path": "./config/rules.linux-mvp.json"
   },
   "host": {
     "display_name": "SOHO workstation",
